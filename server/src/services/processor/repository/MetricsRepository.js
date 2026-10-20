@@ -6,7 +6,7 @@ const QUERY_TIMEOUT_MS = 30000;
 export class MetricsRepository extends BaseRepository {
     constructor({ logger: l, postgres: pg } = {}) {
         super({ logger: l });
-        if (!this.postgres) {
+        if (!pg) {
             throw new Error('MetricsRepository requires a postgres instance');
         }
         this.postgres = pg;

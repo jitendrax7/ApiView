@@ -3,7 +3,7 @@ import {BaseRepository} from "./BaseRepository.js";
 export class ApiHitRepository extends BaseRepository {
     constructor({ model, logger:l }={}) {
         super({ logger: l });
-        if (!this.model) {
+        if (!model) {
             throw new Error('ApiHitRepository requires a model');
         }
         this.model = model;
