@@ -80,7 +80,9 @@ export class ClientService {
 
     async createClientUser(clientId, userData, adminUser) {
         try {
-            const client = this.clientRepository.findById(clientId);
+    
+            const client = await this.clientRepository.findById(clientId);
+            // console.log(client);
             if(!client){
                 throw new AppError("Client not found", 404);
             }

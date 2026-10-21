@@ -39,10 +39,6 @@ class MongoClientRepository extends BaseClientRepository{
     async findById(clientId) {
         try {
             const client = await this.model.findById(clientId);
-            logger.info('Client found by id in MongoDB', {
-                mongoId: client._id,
-                slug: client.slug,
-            });
             return client;
         } catch (error) {
             logger.error('Error finding client by id in MongoDB', error);
