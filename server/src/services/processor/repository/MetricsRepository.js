@@ -70,12 +70,161 @@ export class MetricsRepository extends BaseRepository {
         }
     }
 
-    
+    async getMetrics(filter = {}) {
+        try {
+            const { clientId, serviceName, endpoint, startTime, endTime, limit = 100, offset = 0 } = filter;
+            const safeLimit = Math.min(Math.max(1, limit), MAX_LIMIT);
+            const safeoffset = Math.max(0, offset);
 
-    _query(sql, params=[], client=this.postgres){
+            let query = `
+                SELECT
+                    service_name,
+                    endpoint,
+                    method,
+                    SUM(total_hits) AS total_hits,
+                    SUM(error_hits) AS error_hits,
+                    SUM(avg_latency * total_hits) / NULLIF(SUM(total_hits), 0) AS avg_latency,
+                    MIN(min_latency) AS min_latency,
+                    MAX(max_latency) AS max_latency,
+                    time_bucket
+                FROM endpoint_metrics
+            `;
+
+            const params = [];
+            const paramsIndex = 1;
+
+            let whereConditions = [];
+
+            if (clientId != null) {
+                whereConditions.push(`client_id = $${paramsIndex}`);
+                params.push(clientId);
+                paramsIndex++;
+            }
+            if (serviceName != null) {
+                whereConditions.push(`service_name = $${paramsIndex}`);
+                params.push(serviceName);
+                paramsIndex++;
+            }
+            if (endpoint != null) {
+                whereConditions.push(`endpoint = $${paramsIndex}`);
+                params.push(endpoint);
+                paramsIndex++;
+            }
+            if (startTime != null) {
+                whereConditions.push(`time_bucket >= $${paramsIndex}`);
+                params.push(startTime);
+                paramsIndex++;
+            }
+            if (endTime != null) {
+                whereConditions.push(`time_bucket <= $${paramsIndex}`);
+                params.push(endTime);
+                paramsIndex++;
+            }
+
+            if (whereConditions.length > 0) {
+                query += ' WHERE ' + whereConditions.join(' AND ');
+            }
+
+            query += `
+                GROUP BY service_name, endpoint, method, time_bucket
+                ORDER BY time_bucket DESC
+                LIMIT $${paramsIndex} OFFSET $${paramsIndex + 1}
+            `;
+
+            params.push(safeLimit, safeoffset);
+            const result = await this._query(query, params);
+            return result.rows;
+        } catch (error) {
+            this.logger.error('Error in getMetrics :', error);
+            throw error;
+        }
+    }
+
+    async getTopEndpoints(clientId, limit =10 , startTime = null){
+        try {
+            const safeLimit = Math.min(Math.max(1, limit), MAX_LIMIT);
+            let query = `
+                SELECT
+                    service_name,
+                    endpoint,
+                    method,
+                    SUM(total_hits) AS total_hits,
+                    SUM(error_hits) AS error_hits,
+                    SUM(avg_latency * total_hits) / NULLIF(SUM(total_hits), 0) AS avg_latency
+                FROM endpoint_metrics
+            `;
+
+            const params = [];
+            let paramsIndex = 1;
+
+            if(clientId != null) {
+                query += ` WHERE client_id = $${paramsIndex}`;
+                params.push(clientId);
+                paramsIndex++;
+            }
+            if(startTime != null) {
+                query += params.length > 0 ? ` AND time_bucket >= $${paramsIndex}` : ` WHERE time_bucket >= $${paramsIndex}`;
+                params.push(startTime);
+                paramsIndex++;
+            }
+            query += `
+                GROUP BY service_name, endpoint, method
+                ORDER BY total_hits DESC
+                LIMIT $${paramsIndex}
+            `;
+            params.push(safeLimit);
+
+            const result = await this._query(query, params);
+            return result.rows;
+        } catch (error) {
+            this.logger.error('Error in getTopEndpoints :', error);
+            throw error;
+        }
+    }
+
+    async getOverallStats(clientId, startTime = null, endTime = null) {
+        try {
+            let query = `
+                SELECT
+                    SUM(total_hits) AS total_hits,
+                    SUM(error_hits) AS error_hits,
+                    SUM(avg_latency * total_hits) / NULLIF(SUM(total_hits), 0) AS avg_latency,
+                    COUNT(DISTINCT endpoint) AS unique_endpoints,
+                    COUNT(DISTINCT service_name) AS unique_services
+                FROM endpoint_metrics
+            `;
+
+            const params = [];
+            let paramsIndex = 1;
+
+            if(clientId != null) {
+                query += ` WHERE client_id = $${paramsIndex}`;
+                params.push(clientId);
+                paramsIndex++;
+            }
+            if(startTime != null) {
+                query += params.length > 0 ? ` AND time_bucket >= $${paramsIndex}` : ` WHERE time_bucket >= $${paramsIndex}`;
+                params.push(startTime);
+                paramsIndex++;
+            }
+            if(endTime != null) {
+                query += params.length > 0 ? ` AND time_bucket <= $${paramsIndex}` : ` WHERE time_bucket <= $${paramsIndex}`;
+                params.push(endTime);
+                paramsIndex++;
+            }
+
+            const result = await this._query(query, params);
+            return result.rows[0] || {};
+        } catch (error) {
+            this.logger.error('Error in getOverallStats :', error);
+            throw error;
+        }
+    }
+
+    _query(sql, params = [], client = this.postgres) {
         const target = client || this.postgres;
 
-        if(!target || typeof target.query !== 'function'){
+        if (!target || typeof target.query !== 'function') {
             const err = new Error('[MetricsRepository] postgres client not configured or invalid');
             this.logger.error('DB query error : Postgres client not configured or invalid');
             throw err;
