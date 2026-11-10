@@ -9,7 +9,7 @@ import processorController from './Dependencies/dependencies.js';
 import { EVENT_TYPES } from '../../shared/events/eventContracts.js'
 import { RetryStrategy , isRetryable } from '../../shared/events/producer/RetryStrategy.js';
 import { CircuitBreaker } from '../../shared/events/producer/CircuitBreaker.js';
-import console from 'console';
+
 import { type } from 'os';
 
 const messageSchema = z.object({
@@ -199,7 +199,7 @@ class EventConsumer {
             const messageData = JSON.parse(content);
         
             const parsed = messageSchema.safeParse(messageData);
-    
+            // console.log('Parsed message: ', parsed);
             if(!parsed.success) throw new Error('Message validation failed');
             return {
                 ...parsed.data,
