@@ -32,7 +32,7 @@ class RabbitMQConnection {
         try {
             this.isConnecting = true;
             
-            logger.info("Connecting to RabbitMQ ", config.rabbitmq.url);
+            logger.info(`Connecting to RabbitMQ ${config.rabbitmq.url}`);
             this.connection = await amqp.connect(config.rabbitmq.url);
             this.channel = await this.connection.createChannel();
             
@@ -47,7 +47,7 @@ class RabbitMQConnection {
                     'x-dead-letter-routing-key': dlqName,
                 },
             })
-            logger.info("RabbitMQ connection established successfully, queue created: ", config.rabbitmq.queue);
+            logger.info(`RabbitMQ connection established successfully, queue created: ${config.rabbitmq.queue}`);
             this.connection.on('close', () => {
                 logger.warn("RabbitMQ connection closed: ");
                 this.connection = null;
