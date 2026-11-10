@@ -10,10 +10,11 @@ import errorHandler from "./shared/middlewares/errorHandler.js";
 import ResponceFormatter from './shared/utils/responceFormatter.js'
 import cookieParser from "cookie-parser";
 
-
+// Routes
 import authRouter from "./services/auth/routes/authRouter.js";
 import clientRouter from "./services/client/routes/clientRoutes.js";
 import ingestRouter from "./services/ingest/routes/ingestRoutes.js";
+import analyticsRouter from "./services/analytics/routes/analyticsRoutes.js";
 /**
  * Express server setup with middleware and database connections.
  * It initializes the Express application, sets up middleware for security, CORS, and cookie parsing,
@@ -90,6 +91,7 @@ app.get('/', (req, res) => {
 
 app.use("/api/auth", authRouter);
 app.use("/api/hit", ingestRouter);
+app.use("/api/analytics", analyticsRouter);
 app.use("/api", clientRouter);
 
 
