@@ -1,8 +1,13 @@
 // global config
 
 import dotenv from 'dotenv';
+import { fileURLToPath } from 'url';
+import path from 'path';
 
-dotenv.config();
+// Resolve .env relative to this file, not CWD — so it works from any directory
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
 
 const config = {
@@ -20,7 +25,7 @@ const config = {
         port: parseInt(process.env.PG_PORT || '5432', 10),
         database: process.env.PG_DATABASE || 'api_monitoring',
         user: process.env.PG_USER || 'postgres',
-        password: process.env.PG_PASSWORD || 'postgres',
+        password: process.env.PG_PASSWORD || 'jitendra',
     },
 
     rabbitmq: {
