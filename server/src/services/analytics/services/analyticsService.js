@@ -24,7 +24,7 @@ export class AnalyticsService {
                 totalHits,
                 errorHits,
                 successHits: totalHits - errorHits,
-                errorRate: errorRate.toFixed(2),
+                errorRate: parseFloat(errorRate.toFixed(2)),
                 avgLatency: parseFloat(stats.avg_latency) || 0,
                 uniqueServices : parseInt(stats.unique_services) || 0,
                 uniqueEndpoints : parseInt(stats.unique_endpoints) || 0,
@@ -56,6 +56,56 @@ export class AnalyticsService {
         }
 
         return {startTime, endTime};
+    }
+
+
+    async getTopEndpoints(clientId, options = {}) {
+        try {
+            const { limit = 10, startTime } = options;
+            const parsedStartTime = startTime ? new Date(startTime) : null;
+
+            const endpoints = await this.metricsRepository.getTopEndpoints(clientId, limit, parsedStartTime)
+
+            return endpoints.map((endpoint) => ({
+                serviceName: endpoint.service_name,
+                endpoint: endpoint.endpoint,
+                method: endpoint.method,
+                totalHits: parseInt(endpoint.total_hits),
+                avgLatency: parseFloat(endpoint.avg_latency).toFixed(2),
+                errorHits: parseInt(endpoint.error_hits),
+                errorRate: parseFloat(
+                    (parseInt(endpoint.error_hits) / parseInt(endpoint.total_hits)) * 100
+                ).toFixed(2),
+            }))
+        } catch (error) {
+            logger.error('Error getting top endpoints:', error);
+            throw error;
+        }
+    }
+
+    async getTimeSeries(clientId, filters = {}) {
+        try {
+            const { serviceName, endpoint, startTime, endTime, limit = 100 } = filters;
+
+            const { endTime: end_time, startTime: start_time } = this.parseTimeFilters({ startTime, endTime });
+
+            const metrics = await this.metricsRepository.getMetrics({ clientId, serviceName, endpoint, startTime: start_time, endTime: end_time, limit })
+
+            return metrics.map((metric) => ({
+                serviceName: metric.service_name,
+                endpoint: metric.endpoint,
+                method: metric.method,
+                totalHits: parseInt(metric.total_hits),
+                errorHits: parseInt(metric.error_hits),
+                avgLatency: parseFloat(metric.avg_latency).toFixed(2),
+                minLatency: parseFloat(metric.min_latency).toFixed(2),
+                maxLatency: parseFloat(metric.max_latency).toFixed(2),
+                timeBucket: metric.time_bucket,
+            }))
+        } catch (error) {
+            logger.error('Error getting time series:', error);
+            throw error;
+        }
     }
 }
 
