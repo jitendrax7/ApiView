@@ -34,8 +34,8 @@ app.use(helmet());
 
 // set allow 
 app.use(cors({
-    // origin: true,
-    // credentials: true,
+    origin: true,
+    credentials: true,
 
 }));
 app.use(cookieParser());
