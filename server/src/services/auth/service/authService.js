@@ -16,14 +16,15 @@ export class AuthService {
 
 
     generateToken(user){
-        const {_id, email, username, role, clientId} = user;
+        const {_id, email, username, role, clientId, isVerified} = user;
 
         const payload = {
             userId: _id,
             username,
             email,
             role,
-            clientId
+            clientId,
+            isVerified
         }
 
         return jwt.sign(payload, config.jwt.secret, {
