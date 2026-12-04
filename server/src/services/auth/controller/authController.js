@@ -3,11 +3,15 @@ import { APPLICATION_ROLES } from "../../../shared/constants/roles.js";
 import ResponseFormatter from "../../../shared/utils/responceFormatter.js";
 
 export class AuthController {
-    constructor(authService) {
+    constructor(authService, MailService) {
         if(!authService) {
             throw new Error('AuthService is required for AuthController');
         }
+        if(!MailService) {
+            throw new Error('MailService is required for AuthController');
+        }
         this.authService = authService;
+        this.mailService = MailService;
     }
 
     async onboardSuperAdmin(req, res, next) {
@@ -72,6 +76,13 @@ export class AuthController {
             });
 
             res.status(200).json(ResponseFormatter.success(user, "User Login successful", 200));
+
+            await this.mailService.loginAlert({
+                "username":user.username,
+                "email": user.email,
+                "ipAddress":req.ip,
+                "userAgent":req.headers['user-agent'] 
+            });
         } catch (error) {
             next(error);
         }
