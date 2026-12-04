@@ -51,6 +51,10 @@ const config = {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         expiresIn: 24 * 60 * 60 * 1000
+    },
+    resend: {
+        Apikey: process.env.RESEND_API_KEY || "",
+        from: process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev"
     }
 }
 
