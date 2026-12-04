@@ -20,14 +20,24 @@ const authenticate = async (req, res, next) => {
 
         const decoded = jwt.verify(token, config.jwt.secret);
 
-        const {userId, email, username, role, clientId} = decoded;
+        const {userId, email, username, role, clientId, isVerified} = decoded;
+
+        if(!isVerified){
+            return res.status(403).json(
+                ResponceFormatter.error(
+                    'User not verified',
+                    403
+                )
+            );
+        }
 
         req.user = {
             userId,
             email,
             username,
             role,
-            clientId
+            clientId,
+            isVerified
         };
 
         next()

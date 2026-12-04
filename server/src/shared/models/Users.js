@@ -73,6 +73,10 @@ const userSchema = new mongoose.Schema({
         type: Boolean,
         default: true,
     },
+    isVerified:{
+        type: Boolean,
+        default: false,
+    },
     permissions: {
         canCreateApiKeys: {
             type: Boolean,
