@@ -18,6 +18,7 @@ class MongoUserRepository  extends BaseRepository{
                     canExportData :true,
                     canViewAnalytics:true
                 };
+                data.isVerified = true; // Super admin is verified by default
             }
 
             const user = new this.model(data);
