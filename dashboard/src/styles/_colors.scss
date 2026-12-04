@@ -1,0 +1,89 @@
+:root,
+.theme-black {
+  --background: 0 0% 4%;
+  --foreground: 0 0% 96%;
+  --muted: 0 0% 12%;
+  --muted-foreground: 0 0% 62%;
+  --popover: 0 0% 7%;
+  --popover-foreground: 0 0% 80%;
+  --card: 0 0% 7%;
+  --card-foreground: 0 0% 96%;
+  --border: 0 0% 17%;
+  --input: 0 0% 17%;
+  --primary: 0 0% 96%;
+  --primary-foreground: 0 0% 6%;
+  --secondary: 0 0% 13%;
+  --secondary-foreground: 0 0% 94%;
+  --accent: 0 0% 15%;
+  --accent-foreground: 0 0% 98%;
+  --destructive: 0 68% 42%;
+  --destructive-foreground: 0 0% 98%;
+  --ring: 0 0% 72%;
+  --radius: 0.5rem;
+
+  --theme-background: radial-gradient(
+    circle at top right,
+    #18181b 0%,
+    #09090b 45%,
+    #000000 100%
+  );
+  --theme-logo-bg: linear-gradient(
+    135deg,
+    #27272a,
+    #09090b
+  );
+  --theme-logo-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+  --theme-text-gradient: linear-gradient(
+    135deg,
+    #ffffff,
+    #a1a1aa
+  );
+  --theme-glass-bg: rgba(18, 18, 20, 0.72);
+  --theme-glass-border: rgba(255, 255, 255, 0.1);
+  --theme-glass-strong-bg: rgba(14, 14, 16, 0.88);
+  --theme-glass-strong-border: rgba(255, 255, 255, 0.14);
+}
+
+.theme-light {
+  --background: 0 0% 100%;
+  --foreground: 240 10% 3.9%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 3.9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 10% 3.9%;
+  --primary: 240 5.9% 10%;
+  --primary-foreground: 0 0% 98%;
+  --secondary: 240 4.8% 95.9%;
+  --secondary-foreground: 240 5.9% 10%;
+  --muted: 240 4.8% 95.9%;
+  --muted-foreground: 240 3.8% 46.1%;
+  --accent: 240 4.8% 95.9%;
+  --accent-foreground: 240 5.9% 10%;
+  --destructive: 0 84.2% 60.2%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 5.9% 90%;
+  --input: 240 5.9% 90%;
+  --ring: 240 10% 3.9%;
+
+  --theme-background: linear-gradient(
+    135deg,
+    hsl(210, 20%, 98%) 0%,
+    hsl(210, 16%, 96%) 50%,
+    hsl(220, 14%, 93%) 100%
+  );
+  --theme-logo-bg: linear-gradient(
+    135deg,
+    #18181b,
+    #3f3f46
+  );
+  --theme-logo-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  --theme-text-gradient: linear-gradient(
+    135deg,
+    #09090b,
+    #3f3f46
+  );
+  --theme-glass-bg: rgba(255, 255, 255, 0.9);
+  --theme-glass-border: rgba(0, 0, 0, 0.1);
+  --theme-glass-strong-bg: rgba(255, 255, 255, 0.95);
+  --theme-glass-strong-border: rgba(0, 0, 0, 0.15);
+}

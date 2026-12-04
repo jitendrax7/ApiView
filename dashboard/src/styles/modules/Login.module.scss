@@ -1,0 +1,290 @@
+.container {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: radial-gradient(circle at top, #18181b 0%, #09090b 55%, #000000 100%);
+    position: relative;
+    overflow: hidden;
+}
+
+.backgroundElements {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+.backgroundOrb {
+    position: absolute;
+    width: 22rem;
+    height: 22rem;
+    border-radius: 50%;
+    filter: blur(4rem);
+    opacity: 0.28;
+    animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+
+    &.orb1 {
+        top: -10rem;
+        right: -8rem;
+        background-color: #27272a;
+    }
+
+    &.orb2 {
+        bottom: -10rem;
+        left: -8rem;
+        background-color: #18181b;
+        animation-delay: 1s;
+    }
+
+    &.orb3 {
+        top: 10rem;
+        left: 10rem;
+        background-color: #3f3f46;
+        animation-delay: 2s;
+    }
+}
+
+.loginCard {
+    width: 100%;
+    max-width: 28rem;
+    background: var(--theme-glass-strong-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--theme-glass-strong-border);
+    border-radius: 0.75rem;
+    box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.7);
+    animation: fadeIn 0.5s ease-in-out;
+    position: relative;
+    z-index: 10;
+}
+
+.cardHeader {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    text-align: center;
+    padding: 1.5rem 1.5rem 0;
+}
+
+.logoContainer {
+    margin: 0 auto;
+    width: 4rem;
+    height: 4rem;
+    background: linear-gradient(135deg, #27272a, #09090b);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.75);
+
+    svg {
+        width: 2rem;
+        height: 2rem;
+        color: #fafafa;
+    }
+}
+
+.title {
+    font-size: 1.875rem;
+    font-weight: 700;
+    background: linear-gradient(to right, #ffffff, #a1a1aa);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin: 0;
+}
+
+.description {
+    font-size: 0.875rem;
+    color: hsl(var(--muted-foreground));
+    margin: 0;
+}
+
+.cardContent {
+    padding: 1.25rem 1.5rem 1.5rem;
+}
+
+.errorMessage {
+    margin-bottom: 1rem;
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    background-color: hsla(0, 84%, 60%, 0.1);
+    border: 1px solid hsla(0, 84%, 60%, 0.5);
+    color: hsl(0, 84%, 70%);
+    font-size: 0.875rem;
+    animation: fadeIn 0.5s ease-in-out;
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.inputGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: hsl(var(--foreground));
+}
+
+.inputContainer {
+    position: relative;
+
+    svg {
+        position: absolute;
+        left: 0.75rem;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 1rem;
+        height: 1rem;
+        color: hsl(var(--muted-foreground));
+    }
+}
+
+.input {
+    width: 100%;
+    padding: 0.625rem 0.75rem 0.625rem 2.5rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: 0.375rem;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+    &::placeholder {
+        color: hsl(var(--muted-foreground));
+    }
+
+    &:focus {
+        outline: none;
+        border-color: hsl(var(--ring));
+        box-shadow: 0 0 0 2px hsl(var(--ring) / 0.2);
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+}
+
+.submitButton {
+    width: 100%;
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border: none;
+    border-radius: 0.375rem;
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.7);
+
+    &:hover:not(:disabled) {
+        opacity: 0.9;
+        transform: translateY(-1px);
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+    }
+
+    &:focus {
+        outline: none;
+        box-shadow: 0 0 0 2px hsl(var(--ring));
+    }
+}
+
+.buttonContent {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+
+    svg {
+        width: 1rem;
+        height: 1rem;
+    }
+}
+
+.footerText {
+    margin-top: 1rem;
+    text-align: center;
+    font-size: 0.875rem;
+    color: hsl(var(--muted-foreground));
+}
+
+.credentialsHighlight {
+    color: hsl(var(--primary));
+    font-weight: 500;
+}
+
+/* Light theme adjustments */
+:global(.theme-light) {
+    .container {
+        background: linear-gradient(
+            to bottom right,
+            hsl(210, 20%, 98%),
+            hsl(210, 16%, 95%),
+            hsl(220, 14%, 92%)
+        );
+    }
+
+    .backgroundOrb {
+        &.orb1 {
+            background-color: hsl(220, 14%, 85%);
+        }
+
+        &.orb2 {
+            background-color: hsl(210, 16%, 88%);
+        }
+
+        &.orb3 {
+            background-color: hsl(200, 15%, 90%);
+        }
+    }
+
+    .logoContainer {
+        background: linear-gradient(135deg, #18181b, #3f3f46);
+        box-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.2);
+    }
+
+    .title {
+        background: linear-gradient(to right, #09090b, #3f3f46);
+        background-clip: text;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .submitButton {
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
+    }
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes pulse {
+    50% {
+        opacity: 0.14;
+    }
+}
