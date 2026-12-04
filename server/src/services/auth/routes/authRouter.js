@@ -2,8 +2,8 @@ import express from "express";
 import dependencies from "../Dependencies/dependencies.js";
 import validate from "../../../shared/middlewares/validate.js";
 import authorize from "../../../shared/middlewares/authorize.js";
-import authenticate from "../../../shared/middlewares/authenticate.js";
-import { onboardSuperAdminSchema, registrationSchema, loginSchema } from "../validation/authSchema.js";
+import authenticate ,{ authenticateAllowUnverified }from "../../../shared/middlewares/authenticate.js";
+import { onboardSuperAdminSchema, registrationSchema, loginSchema ,verifyAccountOtpSchema } from "../validation/authSchema.js";
 import { APPLICATION_ROLES } from "../../../shared/constants/roles.js";
 
 
@@ -24,6 +24,8 @@ router.post("/register",
     (req, res, next) => authController.register(req, res, next)
 );
 
+
+
 router.post("/login",
     validate(loginSchema),
     (req, res, next) => authController.login(req, res, next)
@@ -38,5 +40,17 @@ router.get("/logout",
     authenticate,
     (req, res, next) => authController.logout(req, res, next)
 );
+
+
+router.get("/accountverifyotp",
+    authenticateAllowUnverified,
+    (req, res, next) => authController.generateAccountVerifyOtp(req, res, next)
+)
+
+router.post("/verifyaccountotp",
+    authenticateAllowUnverified,
+    validate(verifyAccountOtpSchema),
+    (req, res, next) => authController.verifyAccountOtp(req, res, next)
+)
 
 export default router;

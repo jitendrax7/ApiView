@@ -32,7 +32,7 @@ export class AuthService {
         })
     }
 
-    formateUserForResponce(user){
+    formatUserForResponse(user){
         const useObj = user.toObject ? user.toObject() : user;
         delete useObj.password;
         return useObj;
@@ -58,7 +58,7 @@ export class AuthService {
             });
 
             return {
-                user:this.formateUserForResponce(user),
+                user:this.formatUserForResponse(user),
                 token
             }
         } catch (error) {
@@ -87,7 +87,7 @@ export class AuthService {
             });
 
             return {
-                user:this.formateUserForResponce(user),
+                user:this.formatUserForResponse(user),
                 token
             }
 
@@ -118,7 +118,7 @@ export class AuthService {
                 username: user.username
             });
             return {
-                user: this.formateUserForResponce(user),
+                user: this.formatUserForResponse(user),
                 token
             };
         } catch (error) {
@@ -134,7 +134,7 @@ export class AuthService {
             if(!user){
                 throw new AppError('User not found', 404);
             }
-            return this.formateUserForResponce(user);
+            return this.formatUserForResponse(user);
         } catch (error) {
             logger.error("Error in getProfile service", error);
             throw error;
@@ -152,5 +152,44 @@ export class AuthService {
         } catch (error) {
             
         }
+    }
+
+    
+    /**
+     * Fetches the logged-in user and ensures their account is not already verified.
+     * @param {string} userId - The ID of the user.
+     * @returns {Promise<Object>} - Returns the formatted unverified user object.
+     */
+    async getVerificationTarget(userId) {
+        const user = await this.userRepository.findById(userId);
+        if (!user) {
+            throw new AppError("User not found", 404);
+        }
+
+        if (user.isVerified) {
+            throw new AppError("Account is already verified", 400);
+        }
+
+        return this.formatUserForResponse(user);
+    }
+
+    /**
+     * Marks a user's account as verified and generates a refreshed JWT token.
+     * @param {string} userId - The ID of the user.
+     * @returns {Promise<{ user: Object, token: string }>}
+     */
+    async markAccountVerified(userId) {
+        const updatedUser = await this.userRepository.updateVerificationStatus(userId, true);
+        if (!updatedUser) {
+            throw new AppError("User not found", 404);
+        }
+
+        const token = this.generateToken(updatedUser);
+        logger.info("User account verified successfully", { username: updatedUser.username });
+
+        return {
+            user: this.formatUserForResponse(updatedUser),
+            token,
+        };
     }
 }

@@ -6,6 +6,7 @@ import logger from "./shared/config/logger.js";
 import mongodb from "./shared/config/mongodb.js";
 import postgres from "./shared/config/postgres.js";
 import rabbitmq from "./shared/config/rabbitmq.js";
+import redis from './shared/config/redis.js';
 import errorHandler from "./shared/middlewares/errorHandler.js";
 import ResponceFormatter from './shared/utils/responceFormatter.js'
 import cookieParser from "cookie-parser";
@@ -136,6 +137,10 @@ async function initializeConnection(){
         // Connect to RabbitMQ
         await rabbitmq.connect();
         console.log('RabbitMQ connection established successfully.');   // remove this line in production
+        
+        // Connect to Redis;
+        await redis.connect();
+        console.log('Redis connection established successfully.');   // remove this line in production
 
         logger.info('All connections established successfully.');
     } catch (error) {
@@ -169,6 +174,7 @@ async function startServer() {
                     await mongodb.disconnect();
                     await postgres.close();
                     await rabbitmq.close();
+                    await redis.disconnect();
 
                     logger.info('All connections closed successfully.');
                     process.exit(0);

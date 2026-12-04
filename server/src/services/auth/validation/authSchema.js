@@ -39,3 +39,13 @@ export const loginSchema = {
     username:{ required: true },
     password:{ required: true }
 }
+
+
+/**
+ * Validation schema for verifying an account verification OTP.
+ */
+export const verifyAccountOtpSchema = {
+    otp: {
+        required: true,
+    }
+};

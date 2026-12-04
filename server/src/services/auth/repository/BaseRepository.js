@@ -24,4 +24,8 @@ export default class BaseRepository {
     async findByEmail(email) {
         throw new Error('Method not implemented');
     }
+    
+    async updateVerificationStatus(userId, isVerified = true) {
+        throw new Error('Method not implemented');
+    }
 }

@@ -70,6 +70,27 @@ class MongoUserRepository  extends BaseRepository{
             throw error;
         }
     }
+
+    
+    /**
+     * Updates the email verification status of a user.
+     * @param {string} userId - The ID of the user.
+     * @param {boolean} [isVerified=true] - New verification status.
+     * @returns {Promise<Object|null>} - Returns the updated user document if found.
+     */
+    async updateVerificationStatus(userId, isVerified = true) {
+        try {
+            const user = await this.model.findByIdAndUpdate(
+                userId,
+                { $set: { isVerified } },
+                { new: true }
+            );
+            return user;
+        } catch (error) {
+            logger.error("Error updating user verification status", error);
+            throw error;
+        }
+    }
 }
 
 

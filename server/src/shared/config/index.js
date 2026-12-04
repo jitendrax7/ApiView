@@ -55,6 +55,22 @@ const config = {
     resend: {
         Apikey: process.env.RESEND_API_KEY || "",
         from: process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev"
+    },
+    // Redis
+    redis: {
+        url: process.env.REDIS_URL || "",
+        host: process.env.REDIS_HOST || "localhost",
+        port: parseInt(process.env.REDIS_PORT || "6379", 10),
+        password: process.env.REDIS_PASSWORD || undefined,
+        db: parseInt(process.env.REDIS_DB || "0", 10),
+    },
+
+    // OTP
+    otp: {
+        hmacSecret: process.env.OTP_HMAC_SECRET || "e7bd859a4527-4c88-9fc1-8769-7c5b1a04",
+        ttlSeconds: parseInt(process.env.OTP_TTL_SECONDS || "300", 10),
+        maxAttempts: parseInt(process.env.OTP_MAX_ATTEMPTS || "5", 10),
+        length: parseInt(process.env.OTP_LENGTH || "6", 10),
     }
 }
 
