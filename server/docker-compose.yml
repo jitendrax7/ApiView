@@ -50,6 +50,24 @@ services:
       interval: 30s
       timeout: 10s
       retries: 5
+
+  # Redis Cache & OTP Store
+  redis:
+    image: redis:7-alpine
+    container_name: api-monitoring-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - api-monitoring-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5    
   pgadmin:
     image: dpage/pgadmin4:7
     container_name: api-monitoring-pgadmin
@@ -91,6 +109,13 @@ services:
       # Rate Limiting
       RATE_LIMIT_WINDOW_MS: 60000
       RATE_LIMIT_MAX_REQUESTS: 100
+      # Redis (Docker container)
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+      # Resend Email Service
+      RESEND_API_KEY: 
+      RESEND_FROM_EMAIL: ""
     ports:
       - "5000:5000"
     volumes:
@@ -101,7 +126,9 @@ services:
       postgres:
         condition: service_healthy
       rabbitmq:
-        condition: service_healthy  
+        condition: service_healthy 
+      redis:
+        condition: service_healthy   
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
@@ -146,6 +173,8 @@ volumes:
   rabbitmq-data:
     driver: local
   pgadmin-data:
+    driver: local
+  redis_data:
     driver: local
 
 networks:
