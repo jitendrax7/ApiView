@@ -82,6 +82,28 @@ export class MailService {
     async otpSend(payload = {}) {
         return this._sendWithTemplate("otp", payload);
     }
+
+    
+    /**
+     * Send an account creation notification email to a newly provisioned client user.
+     * @param {Object} payload
+     * @param {string} [payload.to] - Recipient email address (falls back to payload.email)
+     * @param {string} [payload.email] - User email address
+     * @param {string} payload.username - Created username
+     * @param {string} payload.password - Initial plaintext password
+     * @param {string} payload.clientId - Client organization ID
+     * @param {string} payload.role - Assigned user role
+     * @param {string} payload.userId - Created user ID
+     * @returns {Promise<Object>}
+     */
+    async sendClientUserCreated(payload = {}) {
+        const to = payload.to || payload.email;
+        return this._sendWithTemplate("clientUserWelcome", {
+            ...payload,
+            to,
+            email: payload.email || to,
+        });
+    }
 }
 
 export default MailService;

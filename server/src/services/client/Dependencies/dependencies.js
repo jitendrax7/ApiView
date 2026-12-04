@@ -4,6 +4,7 @@ import MongoUserRepository from "../../auth/repository/UserRepository.js";
 import { ClientService } from "../services/clientService.js";
 import { ClientController } from "../controller/clientController.js";
 import authContainer from "../../auth/Dependencies/dependencies.js";
+import mailService from "../../../shared/mail/index.js";
 
 
 class Container {
@@ -19,11 +20,12 @@ class Container {
                 clientRepository: repositories.clientRepository,
                 apiKeyRepository: repositories.apiKeyRepository,
                 userRepository: repositories.userRepository
-            })
+            }),
+            mailService:mailService
         };
 
         const controllers = {
-            clientController: new ClientController(services.clientService, authContainer.services.authService)
+            clientController: new ClientController(services.clientService, authContainer.services.authService, services.mailService)
         };
 
         return {

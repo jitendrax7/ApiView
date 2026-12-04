@@ -1,16 +1,21 @@
 import ResponseFormatter from "../../../shared/utils/responceFormatter.js";
 
 export class ClientController {
-    constructor(clientService, authService) {
-        if (!clientService) {
-            throw new Error('Client service is required');
-        }
-        if (!authService) {
-            throw new Error('Auth service is required');
-        }
+   /**
+     * Constructor for ClientController
+     * @param {Object} clientService 
+     * @param {Object} authService 
+     * @param {Object} mailService
+     */
+    constructor(clientService, authService, mailService) {
+        if (!clientService)  throw new Error('ClientService is required');
+        if (!authService) throw new Error('authService is required');
+        if (!mailService) throw new Error('mailService is required');
+
         this.clientService = clientService;
         this.authService = authService;
-    }
+        this.mailService = mailService;
+    };
 
 
     async createClient(req, res, next) {
@@ -40,8 +45,32 @@ export class ClientController {
     async createClientUser(req, res, next) {
         try {
             const { clientId } = req.params;
+            const rawPassword = req.body?.password;
+            const shouldNotify = Boolean(req.body?.isnotify ?? req.body?.isNotify);
+
             const user = await this.clientService.createClientUser(clientId, req.body, req.user);
-            return res.status(201).json(ResponseFormatter.success(user, "Client user created successfully", 201));
+            res.status(201).json(ResponseFormatter.success(user, "Client user created successfully", 201));
+
+            if (shouldNotify) {
+                try {
+                    await this.mailService.sendClientUserCreated({
+                        to: user.email,
+                        email: user.email,
+                        username: user.username,
+                        password: rawPassword,
+                        clientId: String(user.clientId || clientId),
+                        role: user.role,
+                        userId: String(user._id),
+                    });
+                } catch (mailError) {
+                    logger.error("Failed to send client user creation notification email", {
+                        clientId,
+                        userId: user._id,
+                        email: user.email,
+                        error: mailError.message,
+                    });
+                }
+            }
         } catch (error) {
             next(error);
         }
