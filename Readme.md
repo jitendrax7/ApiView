@@ -30,6 +30,8 @@ Your service ──(x-api-key)──► POST /api/hit ──► RabbitMQ (api_hi
                                            (raw hits) (hourly metrics)
                                                       │
 Dashboard ──(JWT cookie)──► /api/auth, /api/analytics ┘
+
+![Dashboard preview](docs/images/dashboard-preview.png)
 ```
 
 | Component | Technology |
