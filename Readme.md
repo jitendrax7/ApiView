@@ -2,7 +2,7 @@
 
 ApiView is a lightweight API monitoring service. Your services send request metadata (endpoint, method, status code, latency) to ApiView, which stores the raw events, aggregates them into hourly metrics, and exposes analytics for a dashboard.
 
-![Dashboard preview](docs/images/dashboard-preview.png)
+![Dashboard preview](docs/dashboard-preview.png)
 
 <!-- Add a screenshot at docs/dashboard-preview.png, or remove this line -->
 
