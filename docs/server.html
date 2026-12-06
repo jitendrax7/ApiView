@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Server Reference · ApiView Docs</title>
+  <meta name="description" content="Server architecture, endpoints, configuration, and storage for ApiView." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<input type="checkbox" id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode" />
+
+<div class="site">
+
+  <header class="topbar">
+    <a class="brand" href="index.html"><span class="brand-dot"></span>ApiView Docs</a>
+    <nav class="topnav" aria-label="Main">
+      <a href="index.html">Overview</a>
+      <a href="server.html" class="current">Server</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="middleware.html">Middleware</a>
+    </nav>
+    <label for="theme-toggle" class="theme-btn" role="button" tabindex="0">
+      <span class="lbl-dark">🌙 Dark mode</span>
+      <span class="lbl-light">☀️ Light mode</span>
+    </label>
+  </header>
+
+  <div class="layout">
+
+    <aside class="sidebar">
+      <h5>Overview</h5>
+      <ul>
+        <li><a href="#overview">About the server</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+        <li><a href="#structure">Project structure</a></li>
+        <li><a href="#startup">Startup and shutdown</a></li>
+      </ul>
+      <h5>API</h5>
+      <ul>
+        <li><a href="#routes">Route summary</a></li>
+        <li><a href="#auth">Auth and roles</a></li>
+        <li><a href="#clients">Clients and keys</a></li>
+        <li><a href="#ingest">Ingest (/api/hit)</a></li>
+        <li><a href="#analytics">Analytics</a></li>
+        <li><a href="#errors">Responses and errors</a></li>
+      </ul>
+      <h5>Data</h5>
+      <ul>
+        <li><a href="#processing">Processing pipeline</a></li>
+        <li><a href="#storage">Storage and schema</a></li>
+      </ul>
+      <h5>Operations</h5>
+      <ul>
+        <li><a href="#config">Configuration</a></li>
+        <li><a href="#docker">Docker services</a></li>
+        <li><a href="#security">Security notes</a></li>
+        <li><a href="#known">Known issues</a></li>
+      </ul>
+    </aside>
+
+    <main class="content">
+
+      <section id="overview">
+        <h1>Server Reference</h1>
+        <p class="lead">The ApiView server is an Express 5 application that handles authentication, client management, hit ingestion, and analytics. A separate consumer writes ingested hits to storage.</p>
+
+        <dl class="kv">
+          <dt>Runtime</dt><dd>Node.js 22+, ES modules (<code>"type": "module"</code>)</dd>
+          <dt>Framework</dt><dd>Express 5</dd>
+          <dt>Entry point</dt><dd><code>server/src/server.js</code></dd>
+          <dt>Default port</dt><dd><code>3000</code> (<code>5000</code> in Docker Compose)</dd>
+          <dt>Health check</dt><dd><code>GET /health</code></dd>
+        </dl>
+      </section>
+
+      <section id="architecture">
+        <h2>Architecture</h2>
+        <p>The API and the consumer run as separate processes. They communicate only through RabbitMQ, so a slow database does not block ingestion.</p>
+
+        <figure>
+          <img src="images/dashboard-preview.png" alt="ApiView architecture overview" />
+          <figcaption>Architecture overview. Replace this image with your own diagram.</figcaption>
+        </figure>
+
+        <div class="flow" aria-label="Request flow">
+          <div class="node">Monitored service</div><span class="arrow">→</span>
+          <div class="node">API: validate key, validate body</div><span class="arrow">→</span>
+          <div class="node">Publish to RabbitMQ</div><span class="arrow">→</span>
+          <div class="node">Consumer</div>
+        </div>
+
+        <h3>Components</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Component</th><th>Role</th><th>Technology</th></tr></thead>
+            <tbody>
+              <tr><td>API server</td><td>Routes, auth, ingest, analytics</td><td>Express 5, Helmet, CORS, express-rate-limit</td></tr>
+              <tr><td>Consumer</td><td>Consumes <code>api_hits</code>, writes raw and aggregated data</td><td>amqplib, Mongoose, pg</td></tr>
+              <tr><td>MongoDB</td><td>Raw hit storage (30-day TTL)</td><td>Mongoose</td></tr>
+              <tr><td>PostgreSQL</td><td>Hourly endpoint metrics, clients, keys</td><td>pg</td></tr>
+              <tr><td>RabbitMQ</td><td>Queue <code>api_hits</code> between API and consumer</td><td>RabbitMQ 3</td></tr>
+              <tr><td>Redis</td><td>OTP storage for account verification</td><td>ioredis</td></tr>
+              <tr><td>Resend</td><td>Transactional email (OTP, welcome, login alerts)</td><td>resend SDK</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="structure">
+        <h2>Project structure</h2>
+        <pre><code>server/
+├── src/
+│   ├── server.js                 Express app, startup, shutdown
+│   ├── services/
+│   │   ├── auth/                 Login, register, OTP verification
+│   │   ├── client/               Clients, users, API keys
+│   │   ├── ingest/               POST /api/hit
+│   │   ├── processor/            Consumer and metrics processing
+│   │   └── analytics/            Stats, top endpoints, time series
+│   └── shared/
+│       ├── config/               index, logger, postgres, mongodb, redis, rabbitmq, resend
+│       ├── middlewares/          authenticate, authorize, validate, validateApiKey, errorHandler
+│       ├── models/               Users, Client, Apikey, ApiHits
+│       ├── events/               Event contracts, producer, retry, circuit breaker
+│       ├── mail/                 Mail service and templates
+│       └── utils/                ResponseFormatter, AppError, SecurityUtils
+├── scripts/init-postgres.sql     Creates the endpoint_metrics table
+├── Dockerfile                    API image
+├── Dockerfile.consumer           Consumer image
+└── docker-compose.yml            Full local stack</code></pre>
+      </section>
+
+      <section id="startup">
+        <h2>Startup and shutdown</h2>
+        <h3>Startup order</h3>
+        <ol>
+          <li>Connect to MongoDB.</li>
+          <li>Test the PostgreSQL connection.</li>
+          <li>Connect to RabbitMQ.</li>
+          <li>Connect to Redis.</li>
+          <li>Start listening on the configured <code>PORT</code>.</li>
+        </ol>
+        <p>If any connection fails, the process logs the error and exits with code <code>1</code>.</p>
+
+        <h3>Graceful shutdown</h3>
+        <p>On <code>SIGTERM</code>, <code>SIGINT</code>, an uncaught exception, or an unhandled rejection, the server stops accepting connections, closes MongoDB, PostgreSQL, RabbitMQ, and Redis, then exits. If shutdown takes longer than 10 seconds, the process is forced to exit.</p>
+      </section>
+
+      <section id="routes">
+        <h2>Route summary</h2>
+        <p>All endpoints return JSON. Protected routes need either the <code>authToken</code> cookie or, for ingestion, the <code>x-api-key</code> header.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Method</th><th>Path</th><th>Auth</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><span class="badge m-GET">GET</span></td><td><code>/</code></td><td>None</td><td>Service name, version, and endpoint list</td></tr>
+              <tr><td><span class="badge m-GET">GET</span></td><td><code>/health</code></td><td>None</td><td>Status, timestamp, uptime</td></tr>
+              <tr><td><span class="badge m-POST">POST</span></td><td><code>/api/auth/onboard-super-admin</code></td><td>None</td><td>Create the first super admin</td></tr>
+              <tr><td><span class="badge m-POST">POST</span></td><td><code>/api/auth/login</code></td><td>None</td><td>Log in and set the cookie</td></tr>
+              <tr><td><span class="badge m-POST">POST</span></td><td><code>/api/auth/register</code></td><td>Super admin</td><td>Create a user</td></tr>
+              <tr><td><span class="badge m-GET">GET</span></td><td><code>/api/auth/profile</code></td><td>JWT</td><td>Current user</td></tr>
+              <tr><td><span class="badge m-GET">GET</span></td><td><code>/api/auth/logout</code></td><td>JWT</td><td>Clear session</td></tr>
+              <tr><td><span class="badge m-GET">GET</span></td><td><code>/api/auth/accountverifyotp</code></td><td>JWT (unverified OK)</td><td>Send a verification OTP</td></tr>
+              <tr><td><span class="badge m-POST">POST</span></td><td><code>/api/auth/verifyaccountotp</code></td><td>JWT (unverified OK)</td><td>Verify the account with an OTP</td></tr>
+              <tr><td><span class="badge m-POST">POST</span></td><td><code>/api/hit</code></td><td>API key</td><td>Ingest one hit</td></tr>
+              <tr><td><span class="badge m-POST">POST</span></td><td><code>/api/admin/clients/onboard</code></td><td>JWT</td><td>Create a client</td></tr>
+              <tr><td><span class="badge m-POST">POST</span></td><td><code>/api/admin/clients/:clientId/users</code></td><td>JWT</td><td>Add a user to a client</td></tr>
+              <tr><td><span class="badge m-POST">POST</span></td><td><code>/api/admin/clients/:clientId/api/keys</code></td><td>JWT</td><td>Create an API key</td></tr>
+              <tr><td><span class="badge m-GET">GET</span></td><td><code>/api/admin/clients/:clientId/api/keys</code></td><td>JWT</td><td>List API keys</td></tr>
+              <tr><td><span class="badge m-GET">GET</span></td><td><code>/api/analytics/stats</code></td><td>JWT</td><td>Totals, error rate, average latency</td></tr>
+              <tr><td><span class="badge m-GET">GET</span></td><td><code>/api/analytics/dashboard</code></td><td>JWT</td><td>Data for the dashboard</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="auth">
+        <h2>Auth and roles</h2>
+        <h3>Login flow</h3>
+        <ol>
+          <li>Send your credentials to <code>POST /api/auth/login</code>.</li>
+          <li>The server signs a JWT with <code>userId</code>, <code>email</code>, <code>username</code>, <code>role</code>, <code>clientId</code>, and <code>isVerified</code>.</li>
+          <li>The token is stored in an <code>authToken</code> cookie: <code>httpOnly</code>, <code>secure</code> in production, and valid for 24 hours by default.</li>
+        </ol>
+
+        <h3>Middleware</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Middleware</th><th>Behavior</th></tr></thead>
+            <tbody>
+              <tr><td><code>authenticate</code></td><td>Reads and verifies the cookie. The user must be verified.</td></tr>
+              <tr><td><code>authenticateAllowUnverified</code></td><td>Same as above, but allows unverified users. Used for OTP routes.</td></tr>
+              <tr><td><code>authorize([roles])</code></td><td>Checks that the user's role is in the allowed list.</td></tr>
+              <tr><td><code>validateApiKey</code></td><td>Reads <code>x-api-key</code>, checks that the client is active and the key has <code>canIngest</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="roles">Roles</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Role</th><th>Can do</th></tr></thead>
+            <tbody>
+              <tr><td><code>super_admin</code></td><td>Register users, onboard clients, manage keys, and view analytics for any client.</td></tr>
+              <tr><td><code>client_admin</code></td><td>Intended to manage their own client's users and keys and view its analytics. The client routes currently check login only, not role. See Known issues.</td></tr>
+              <tr><td><code>client_viewer</code></td><td>View analytics for their client when <code>canViewAnalytics</code> is granted.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="clients">
+        <h2>Clients and keys</h2>
+        <p>A client is the top-level tenant. Each client has users and API keys.</p>
+
+        <div class="endpoint"><span class="badge m-POST">POST</span><code>/api/admin/clients/onboard</code><span class="auth">Super admin</span></div>
+        <p>Creates a client record. Use the returned client ID in the following calls.</p>
+
+        <div class="endpoint"><span class="badge m-POST">POST</span><code>/api/admin/clients/:clientId/api/keys</code><span class="auth">JWT</span></div>
+        <p>Creates a key for the client. Permissions include <code>canIngest</code>, which ingestion requires. Store the key in the monitored service's environment, for example as <code>MONITORING_API_KEY</code>.</p>
+
+        <div class="callout warn">
+          <strong>Keep keys secret</strong>
+          <p>Anyone with a valid key can send hits as that client. Don't put keys in client-side code or public repositories.</p>
+        </div>
+      </section>
+
+      <section id="ingest">
+        <h2>Ingest (<code>/api/hit</code>)</h2>
+        <div class="endpoint"><span class="badge m-POST">POST</span><code>/api/hit</code><span class="auth">x-api-key</span></div>
+        <p>Accepts one hit per request. The server validates it, publishes it to RabbitMQ, and returns <code>202 Accepted</code> right away. It does not wait for storage.</p>
+
+        <h3>Request body</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Rules</th></tr></thead>
+            <tbody>
+              <tr><td><code>serviceName</code></td><td>string</td><td>Yes</td><td>Name of the monitored service</td></tr>
+              <tr><td><code>endpoint</code></td><td>string</td><td>Yes</td><td>Request path, for example <code>/api/orders/42</code></td></tr>
+              <tr><td><code>method</code></td><td>string</td><td>Yes</td><td><code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code>, <code>OPTIONS</code>, <code>HEAD</code></td></tr>
+              <tr><td><code>statusCode</code></td><td>number</td><td>Yes</td><td>100 to 599</td></tr>
+              <tr><td><code>latencyMs</code></td><td>number</td><td>Yes</td><td>0 or greater</td></tr>
+              <tr><td><code>ip</code></td><td>string</td><td>No</td><td>Defaults to <code>unknown</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Responses</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><code>202</code></td><td>Hit queued. The response includes <code>eventId</code> and <code>timestamp</code>.</td></tr>
+              <tr><td><code>400</code></td><td>Missing or invalid field.</td></tr>
+              <tr><td><code>401</code></td><td>The <code>x-api-key</code> header is missing.</td></tr>
+              <tr><td><code>403</code></td><td>Key is invalid, client is inactive, or the key lacks <code>canIngest</code>.</td></tr>
+              <tr><td><code>429</code></td><td>Too many requests from this IP in the rate-limit window.</td></tr>
+              <tr><td><code>503</code></td><td>Message broker unavailable (circuit breaker open). Retry after about 30 seconds.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Rate limiting</h3>
+        <p>Ingestion is limited per IP. The defaults are <code>RATE_LIMIT_MAX_REQUESTS=1000</code> per <code>RATE_LIMIT_WINDOW_MS=900000</code> (15 minutes). Standard <code>RateLimit-*</code> headers are returned.</p>
+      </section>
+
+      <section id="analytics">
+        <h2>Analytics</h2>
+        <div class="endpoint"><span class="badge m-GET">GET</span><code>/api/analytics/stats</code><span class="auth">JWT</span></div>
+        <p>Returns totals for a time range. If no range is given, the last 24 hours are used.</p>
+
+        <h4>Query parameters</h4>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Parameter</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>startTime</code></td><td>Unix timestamp in milliseconds or a date string</td></tr>
+              <tr><td><code>endTime</code></td><td>Same format. Must not be earlier than <code>startTime</code>.</td></tr>
+              <tr><td><code>clientId</code></td><td>Super admins only. Selects a client.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>Response fields</h4>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Field</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>totalHits</code></td><td>Total requests in the range</td></tr>
+              <tr><td><code>errorHits</code></td><td>Requests with status 400 or higher</td></tr>
+              <tr><td><code>successHits</code></td><td>Total minus errors</td></tr>
+              <tr><td><code>errorRate</code></td><td>Percentage, two decimal places</td></tr>
+              <tr><td><code>avgLatency</code></td><td>Average latency in milliseconds</td></tr>
+              <tr><td><code>uniqueServices</code></td><td>Distinct service names</td></tr>
+              <tr><td><code>uniqueEndpoints</code></td><td>Distinct endpoints</td></tr>
+              <tr><td><code>timeRange</code></td><td>The start and end used</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>Top endpoints and time-series data are produced by the analytics service and served through <code>/api/analytics/dashboard</code>. Each top endpoint includes service name, method, total hits, average latency, error hits, and error rate.</p>
+      </section>
+
+      <section id="errors">
+        <h2>Responses and errors</h2>
+        <p>Responses are wrapped by a shared formatter. Errors include a message and status code. Unknown routes return <code>404</code> with the message <code>Endpoint not found</code>.</p>
+        <pre><code>// Error example
+{
+  "success": false,
+  "message": "Missing required fields: endpoint, statusCode",
+  "status": 400
+}</code></pre>
+        <p>Unhandled errors are passed to the shared <code>errorHandler</code> middleware, which formats the response and logs the details.</p>
+      </section>
+
+      <section id="processing">
+        <h2>Processing pipeline</h2>
+        <p>The consumer reads from the <code>api_hits</code> queue. For each message it runs two steps:</p>
+        <ol>
+          <li><strong>Save raw hit to MongoDB.</strong> If this fails, the message is not acknowledged and is retried. The raw record is kept for 30 days.</li>
+          <li><strong>Upsert hourly metrics in PostgreSQL.</strong> The hit is rounded down to the start of its hour and added to the matching row for client, service, endpoint, method, and hour. If this step fails, the raw hit is still stored, so metrics can be rebuilt later.</li>
+        </ol>
+        <p>The consumer retries retryable failures and routes messages that keep failing to a dead-letter route. Processing counters are kept in memory for the running process.</p>
+
+        <div class="callout">
+          <strong>Metrics are per hour</strong>
+          <p>Average latency is calculated across the hour. Min and max latency are kept per row, so you can see spikes without storing each hit in Postgres.</p>
+        </div>
+      </section>
+
+      <section id="storage">
+        <h2>Storage and schema</h2>
+
+        <h3>MongoDB: <code>api_hits</code></h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Field</th><th>Type</th><th>Index</th></tr></thead>
+            <tbody>
+              <tr><td><code>eventId</code></td><td>String, unique</td><td>Yes</td></tr>
+              <tr><td><code>timestamp</code></td><td>Date</td><td>TTL: 30 days</td></tr>
+              <tr><td><code>serviceName</code></td><td>String</td><td>Yes</td></tr>
+              <tr><td><code>endpoint</code></td><td>String</td><td>Yes</td></tr>
+              <tr><td><code>method</code></td><td>String</td><td>No</td></tr>
+              <tr><td><code>statusCode</code></td><td>Number</td><td>Yes</td></tr>
+              <tr><td><code>latencyMs</code></td><td>Number</td><td>No</td></tr>
+              <tr><td><code>clientId</code></td><td>ObjectId</td><td>Yes</td></tr>
+              <tr><td><code>apiKeyId</code></td><td>ObjectId</td><td>Yes</td></tr>
+              <tr><td><code>ip</code>, <code>userAgent</code></td><td>String</td><td>No</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Compound indexes cover <code>clientId, serviceName, endpoint, timestamp</code>, <code>clientId, timestamp, statusCode</code>, and <code>apiKeyId, timestamp</code>.</p>
+
+        <h3>PostgreSQL: <code>endpoint_metrics</code></h3>
+        <p>Created by <code>scripts/init-postgres.sql</code>. One row per client, service, endpoint, method, and hour.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Column</th><th>Type</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>client_id</code></td><td>VARCHAR(24)</td><td>Client ObjectId as text</td></tr>
+              <tr><td><code>service_name</code></td><td>VARCHAR(255)</td><td>Source service</td></tr>
+              <tr><td><code>endpoint</code></td><td>VARCHAR(500)</td><td>Request path</td></tr>
+              <tr><td><code>method</code></td><td>VARCHAR(10)</td><td>HTTP method</td></tr>
+              <tr><td><code>time_bucket</code></td><td>TIMESTAMP</td><td>Start of the hour</td></tr>
+              <tr><td><code>total_hits</code>, <code>error_hits</code></td><td>INTEGER</td><td>Counters</td></tr>
+              <tr><td><code>avg_latency</code>, <code>min_latency</code>, <code>max_latency</code></td><td>NUMERIC(10,3)</td><td>Latency in ms</td></tr>
+              <tr><td><code>created_at</code>, <code>updated_at</code></td><td>TIMESTAMP</td><td>Maintained automatically</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>A unique constraint on <code>(client_id, service_name, endpoint, method, time_bucket)</code> makes each upsert either insert a new row or update the existing one.</p>
+      </section>
+
+      <section id="config">
+        <h2>Configuration</h2>
+        <p>Settings come from environment variables. The server loads <code>.env</code> from the repository root.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variable</th><th>Default</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>PORT</code></td><td><code>3000</code></td><td>HTTP port</td></tr>
+              <tr><td><code>NODE_ENV</code></td><td><code>development</code></td><td>Secure cookies when <code>production</code></td></tr>
+              <tr><td><code>MONGO_URI</code>, <code>MONGO_DB_NAME</code></td><td><code>mongodb://localhost:27017/api_monitoring</code></td><td>MongoDB connection</td></tr>
+              <tr><td><code>PG_HOST</code>, <code>PG_PORT</code>, <code>PG_DATABASE</code>, <code>PG_USER</code>, <code>PG_PASSWORD</code></td><td>localhost, 5432, api_monitoring, postgres</td><td>PostgreSQL connection</td></tr>
+              <tr><td><code>RABBITMQ_URL</code>, <code>RABBITMQ_QUEUE</code></td><td><code>amqp://localhost:5672</code>, <code>api_hits</code></td><td>Queue connection</td></tr>
+              <tr><td><code>RABBITMQ_PUBLISHER_CONFIRMS</code></td><td><code>false</code></td><td>Wait for broker acknowledgement on publish</td></tr>
+              <tr><td><code>RABBITMQ_RETRY_ATTEMPTS</code>, <code>RABBITMQ_RETRY_DELAY</code></td><td><code>3</code>, <code>1000</code> ms</td><td>Publish retry policy</td></tr>
+              <tr><td><code>REDIS_URL</code> or <code>REDIS_HOST</code>, <code>REDIS_PORT</code>, <code>REDIS_PASSWORD</code>, <code>REDIS_DB</code></td><td>localhost, 6379, 0</td><td>Redis connection</td></tr>
+              <tr><td><code>JWT_SECRET</code></td><td>Development fallback</td><td>Signs auth tokens. <strong>Set this.</strong></td></tr>
+              <tr><td><code>JWT_EXPIRES_IN</code></td><td><code>24h</code></td><td>Token lifetime</td></tr>
+              <tr><td><code>OTP_HMAC_SECRET</code></td><td>Development fallback</td><td>Signs OTP values. <strong>Set this.</strong></td></tr>
+              <tr><td><code>OTP_TTL_SECONDS</code>, <code>OTP_MAX_ATTEMPTS</code>, <code>OTP_LENGTH</code></td><td><code>300</code>, <code>5</code>, <code>6</code></td><td>OTP behavior</td></tr>
+              <tr><td><code>RATE_LIMIT_WINDOW_MS</code>, <code>RATE_LIMIT_MAX_REQUESTS</code></td><td><code>900000</code>, <code>1000</code></td><td>Ingest rate limit</td></tr>
+              <tr><td><code>RESEND_API_KEY</code>, <code>RESEND_FROM_EMAIL</code></td><td>empty, <code>onboarding@resend.dev</code></td><td>Email delivery</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="docker">
+        <h2>Docker services</h2>
+        <p>Running <code>docker compose up -d</code> from the <code>server</code> folder starts these services:</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Service</th><th>Image</th><th>Ports</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td><code>postgres</code></td><td>postgres:15-alpine</td><td>5432</td><td>Runs <code>init-postgres.sql</code> on first start</td></tr>
+              <tr><td><code>mongo</code></td><td>mongo:6.0</td><td>27017</td><td>Raw hit storage</td></tr>
+              <tr><td><code>rabbitmq</code></td><td>rabbitmq:3-management-alpine</td><td>5672, 15672</td><td>15672 is the management UI</td></tr>
+              <tr><td><code>redis</code></td><td>redis:7-alpine</td><td>6379</td><td>Append-only persistence on</td></tr>
+              <tr><td><code>pgadmin</code></td><td>dpage/pgadmin4:7</td><td>8080</td><td>Database admin UI</td></tr>
+              <tr><td><code>api-app</code></td><td>Built from <code>Dockerfile</code></td><td>5000</td><td>HTTP API with <code>/health</code> check</td></tr>
+              <tr><td><code>consumer</code></td><td>Built from <code>Dockerfile.consumer</code></td><td>none</td><td>Writes hits to storage</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout danger">
+          <strong>Local defaults only</strong>
+          <p>The compose file contains example passwords and a JWT secret. Replace them before exposing any port outside your machine.</p>
+        </div>
+      </section>
+
+      <section id="security">
+        <h2>Security notes</h2>
+        <ul>
+          <li><strong>Secrets:</strong> Set <code>JWT_SECRET</code>, <code>OTP_HMAC_SECRET</code>, and database passwords from the environment. Development fallbacks are in <code>config/index.js</code>.</li>
+          <li><strong>CORS:</strong> The server currently reflects any origin with credentials. Restrict it to your dashboard's origin.</li>
+          <li><strong>Cookies:</strong> The auth cookie is <code>httpOnly</code>. It is only marked <code>secure</code> when <code>NODE_ENV=production</code>, so serve production over HTTPS.</li>
+          <li><strong>Admin UIs:</strong> Don't expose pgAdmin (8080) or RabbitMQ management (15672) publicly.</li>
+          <li><strong>Proxies:</strong> Rate limits are per IP. Behind a load balancer, configure trusted proxy settings so the real client IP is used.</li>
+        </ul>
+      </section>
+
+      <section id="known">
+        <h2>Known issues</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Issue</th><th>Effect</th></tr></thead>
+            <tbody>
+              <tr><td><code>validateHitData</code> uses a falsy check</td><td>A <code>latencyMs</code> of <code>0</code> is rejected as missing.</td></tr>
+              <tr><td><code>npm run dev</code> runs <code>nodemon server.js</code></td><td>The entry file is <code>src/server.js</code>, so the script fails from the package root.</td></tr>
+              <tr><td>Publisher confirms off by default</td><td>A broker failure can drop messages.</td></tr>
+              <tr><td>No automated tests</td><td><code>npm test</code> is a placeholder.</td></tr>
+              <tr><td>Client routes check login only</td><td>Any logged-in user can call the client admin endpoints. Add <code>authorize</code> with the admin roles.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <footer class="footer">
+    <span>ApiView Documentation · Server Reference</span>
+    <span><a href="index.html">Back to overview</a></span>
+  </footer>
+
+</div>
+
+</body>
+</html>

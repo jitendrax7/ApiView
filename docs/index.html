@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ApiView Documentation</title>
+  <meta name="description" content="Documentation for ApiView, a lightweight API monitoring service." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<input type="checkbox" id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode" />
+
+<div class="site">
+
+  <header class="topbar">
+    <a class="brand" href="index.html"><span class="brand-dot"></span>ApiView Docs</a>
+    <nav class="topnav" aria-label="Main">
+      <a href="index.html" class="current">Overview</a>
+      <a href="server.html">Server</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="middleware.html">Middleware</a>
+    </nav>
+    <label for="theme-toggle" class="theme-btn" role="button" tabindex="0">
+      <span class="lbl-dark">🌙 Dark mode</span>
+      <span class="lbl-light">☀️ Light mode</span>
+    </label>
+  </header>
+
+  <div class="layout">
+
+    <aside class="sidebar">
+      <h5>Start</h5>
+      <ul>
+        <li><a href="#introduction">Introduction</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#quick-start">Quick start</a></li>
+      </ul>
+      <h5>Concepts</h5>
+      <ul>
+        <li><a href="#architecture">Architecture</a></li>
+        <li><a href="#terms">Key terms</a></li>
+      </ul>
+      <h5>Sections</h5>
+      <ul>
+        <li><a href="server.html">Server reference</a></li>
+        <li><a href="dashboard.html">Dashboard guide</a></li>
+        <li><a href="middleware.html">Middleware guide</a></li>
+      </ul>
+    </aside>
+
+    <main class="content">
+
+      <section class="hero" id="introduction">
+        <h1>ApiView Documentation</h1>
+        <p class="lead">ApiView is a lightweight API monitoring service. Your services send request metadata to ApiView, which stores the raw events, aggregates them into hourly metrics, and shows latency, error rates, and top endpoints on a dashboard.</p>
+        <p class="muted" style="margin:0">Use the navigation bar to switch sections or toggle dark mode.</p>
+      </section>
+
+      <h2 id="features">Features</h2>
+      <div class="cards">
+        <a class="card" href="server.html#ingest">
+          <h3>Asynchronous ingestion</h3>
+          <p>Hits are queued through RabbitMQ, so your services never wait on the database.</p>
+        </a>
+        <a class="card" href="server.html#storage">
+          <h3>Two-tier storage</h3>
+          <p>Raw hits in MongoDB with a 30-day TTL. Hourly aggregates in PostgreSQL.</p>
+        </a>
+        <a class="card" href="server.html#auth">
+          <h3>Role-based access</h3>
+          <p>Super admins, client admins, and client viewers, each with scoped permissions.</p>
+        </a>
+        <a class="card" href="dashboard.html">
+          <h3>Monitoring dashboard</h3>
+          <p>Stat cards, charts, top endpoints, and service health in one view.</p>
+        </a>
+        <a class="card" href="middleware.html">
+          <h3>Drop-in middleware</h3>
+          <p>An Express middleware that reports every response in the background.</p>
+        </a>
+        <a class="card" href="server.html#docker">
+          <h3>Docker Compose stack</h3>
+          <p>Postgres, MongoDB, RabbitMQ, Redis, the API, and the consumer in one command.</p>
+        </a>
+      </div>
+
+      <h2 id="quick-start">Quick start</h2>
+      <p>Follow these steps to send your first hit and see it in the dashboard.</p>
+
+      <ol class="steps">
+        <li>
+          <h3>Start the stack</h3>
+          <p>From the <code>server</code> folder, run:</p>
+          <pre><code>docker compose up -d</code></pre>
+        </li>
+        <li>
+          <h3>Create the super admin</h3>
+          <p>Call <code>POST /api/auth/onboard-super-admin</code> once to create the first account.</p>
+        </li>
+        <li>
+          <h3>Log in</h3>
+          <p>Call <code>POST /api/auth/login</code>. The server sets an <code>authToken</code> cookie that authenticates later requests.</p>
+        </li>
+        <li>
+          <h3>Onboard a client and create an API key</h3>
+          <p>Call <code>POST /api/admin/clients/onboard</code>, then <code>POST /api/admin/clients/:clientId/api/keys</code>.</p>
+        </li>
+        <li>
+          <h3>Send a hit</h3>
+          <pre><code>curl -X POST http://localhost:5000/api/hit \
+  -H "x-api-key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"serviceName":"orders-service","endpoint":"/api/orders/42","method":"GET","statusCode":200,"latencyMs":84}'</code></pre>
+          <p>A <code>202 Accepted</code> response means the hit was queued.</p>
+        </li>
+        <li>
+          <h3>Open the dashboard</h3>
+          <p>Run the dashboard and sign in. Data appears after the consumer writes the first metrics. See the <a href="dashboard.html">Dashboard guide</a>.</p>
+        </li>
+      </ol>
+
+      <h2 id="architecture">Architecture</h2>
+      <p>Ingestion and storage are decoupled. The API accepts a hit and returns immediately. A separate consumer persists it.</p>
+
+      <div class="flow" aria-label="Ingestion flow">
+        <div class="node">Your service</div><span class="arrow">→</span>
+        <div class="node">POST /api/hit</div><span class="arrow">→</span>
+        <div class="node">RabbitMQ</div><span class="arrow">→</span>
+        <div class="node">Consumer</div><span class="arrow">→</span>
+        <div class="node">MongoDB + PostgreSQL</div>
+      </div>
+
+      <p>See the <a href="server.html#architecture">server architecture</a> for component details.</p>
+
+      <h2 id="terms">Key terms</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Client</strong></td><td>An organization or team that owns one or more monitored services.</td></tr>
+            <tr><td><strong>API key</strong></td><td>A secret sent in the <code>x-api-key</code> header. Keys belong to a client and carry permissions such as <code>canIngest</code>.</td></tr>
+            <tr><td><strong>Hit</strong></td><td>One request/response pair from a monitored service: endpoint, method, status code, and latency.</td></tr>
+            <tr><td><strong>Service name</strong></td><td>The label that groups hits by source application, such as <code>orders-service</code>.</td></tr>
+            <tr><td><strong>Time bucket</strong></td><td>An hour-wide window in PostgreSQL. All hits in the same hour for the same endpoint are merged into one row.</td></tr>
+            <tr><td><strong>Monitoring middleware</strong></td><td>Code in your app that measures each response and sends a hit to ApiView.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout tip">
+        <strong>Next step</strong>
+        <p>Read the <a href="server.html">Server reference</a> for endpoints and configuration, or the <a href="middleware.html">Middleware guide</a> to start sending data from your own app.</p>
+      </div>
+
+    </main>
+  </div>
+
+  <footer class="footer">
+    <span>ApiView Documentation</span>
+    <span>Sample data is used in examples. Check your own environment before deploying.</span>
+  </footer>
+
+</div>
+
+</body>
+</html>

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Middleware Guide · ApiView Docs</title>
+  <meta name="description" content="How the ApiView monitoring middleware works and how to add it to an Express service." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<input type="checkbox" id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode" />
+
+<div class="site">
+
+  <header class="topbar">
+    <a class="brand" href="index.html"><span class="brand-dot"></span>ApiView Docs</a>
+    <nav class="topnav" aria-label="Main">
+      <a href="index.html">Overview</a>
+      <a href="server.html">Server</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="middleware.html" class="current">Middleware</a>
+    </nav>
+    <label for="theme-toggle" class="theme-btn" role="button" tabindex="0">
+      <span class="lbl-dark">🌙 Dark mode</span>
+      <span class="lbl-light">☀️ Light mode</span>
+    </label>
+  </header>
+
+  <div class="layout">
+
+    <aside class="sidebar">
+      <h5>Overview</h5>
+      <ul>
+        <li><a href="#about">What it does</a></li>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#flow">Request flow</a></li>
+      </ul>
+      <h5>Setup</h5>
+      <ul>
+        <li><a href="#install">Install</a></li>
+        <li><a href="#options">Options</a></li>
+        <li><a href="#env">Environment variables</a></li>
+        <li><a href="#usage">Usage example</a></li>
+      </ul>
+      <h5>Data</h5>
+      <ul>
+        <li><a href="#payload">Payload sent</a></li>
+        <li><a href="#privacy">Privacy</a></li>
+      </ul>
+      <h5>Help</h5>
+      <ul>
+        <li><a href="#behavior">Behavior notes</a></li>
+        <li><a href="#troubleshooting">Troubleshooting</a></li>
+      </ul>
+    </aside>
+
+    <main class="content">
+
+      <section id="about">
+        <h1>Middleware Guide</h1>
+        <p class="lead">The monitoring middleware measures how long each response takes and reports it to ApiView. It is an Express middleware, and the demo service in <code>demo/test_server</code> shows a working example.</p>
+
+        <dl class="kv">
+          <dt>File</dt><dd><code>demo/test_server/monitoring.js</code></dd>
+          <dt>Module format</dt><dd>CommonJS (<code>module.exports</code>)</dd>
+          <dt>Dependency</dt><dd><code>axios</code></dd>
+          <dt>Target endpoint</dt><dd><code>POST /api/hit</code></dd>
+          <dt>Authentication</dt><dd><code>x-api-key</code> header</dd>
+        </dl>
+      </section>
+
+      <section id="how">
+        <h2>How it works</h2>
+        <p>The middleware wraps the response's <code>end</code> method. When your route finishes sending a response, the wrapper records the status code and elapsed time, then sends that data to ApiView in the background. The response to your client is not delayed.</p>
+        <ul>
+          <li><strong>Timing</strong> starts when the middleware runs and stops when the response ends.</li>
+          <li><strong>Sending</strong> happens in <code>setImmediate</code>, so it runs after the current request finishes.</li>
+          <li><strong>Failures</strong> are caught. A failed send never affects your response. Errors are logged only when logging is enabled.</li>
+          <li><strong>Disabled</strong> when <code>enabled</code> is false, when <code>MONITORING_ENABLED</code> is <code>false</code>, or when no API key is set. In that case the middleware passes requests through unchanged.</li>
+        </ul>
+      </section>
+
+      <section id="flow">
+        <h2>Request flow</h2>
+        <div class="flow" aria-label="Middleware request flow">
+          <div class="node">Request arrives</div><span class="arrow">→</span>
+          <div class="node">Middleware records start time</div><span class="arrow">→</span>
+          <div class="node">Route handles it</div><span class="arrow">→</span>
+          <div class="node">res.end() called</div><span class="arrow">→</span>
+          <div class="node">Hit sent to ApiView</div>
+        </div>
+
+        <ol class="steps">
+          <li>
+            <h3>Request arrives</h3>
+            <p>The middleware saves <code>Date.now()</code> and replaces <code>res.end</code> with its own function.</p>
+          </li>
+          <li>
+            <h3>Route responds</h3>
+            <p>When your code calls <code>res.end()</code> (directly or through <code>res.json()</code> or <code>res.send()</code>), the wrapper runs first.</p>
+          </li>
+          <li>
+            <h3>Data is collected</h3>
+            <p>The wrapper computes latency, then reads the service name, method, path, status code, IP, and user agent.</p>
+          </li>
+          <li>
+            <h3>Data is sent</h3>
+            <p>A <code>POST</code> is sent to the configured endpoint with the <code>x-api-key</code> header. The original <code>res.end</code> then runs, so the client gets its response.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="install">
+        <h2>Install</h2>
+        <ol class="steps">
+          <li>
+            <h3>Copy the file</h3>
+            <p>Copy <code>monitoring.js</code> into your project. The demo keeps it next to <code>server.js</code>.</p>
+          </li>
+          <li>
+            <h3>Install the dependency</h3>
+            <pre><code>npm install axios</code></pre>
+          </li>
+          <li>
+            <h3>Create an API key</h3>
+            <p>Ask a client admin to create a key for your service in the dashboard or with <code>POST /api/admin/clients/:clientId/api/keys</code>.</p>
+          </li>
+          <li>
+            <h3>Set environment variables</h3>
+            <pre><code>MONITORING_API_KEY=your_key_here
+MONITORING_ENDPOINT=http://localhost:5000/api/hit
+SERVICE_NAME=orders-service
+MONITORING_ENABLED=true</code></pre>
+          </li>
+          <li>
+            <h3>Mount it early</h3>
+            <p>Add it before your routes so every response is measured.</p>
+          </li>
+        </ol>
+
+        <div class="callout">
+          <strong>Module format</strong>
+          <p>The demo file uses <code>require</code> and <code>module.exports</code>. If your project uses ES modules (<code>"type": "module"</code>), either rename the file to <code>monitoring.cjs</code> and import it with <code>createRequire</code>, or convert it to <code>export default</code>.</p>
+        </div>
+      </section>
+
+      <section id="options">
+        <h2>Options</h2>
+        <p>Pass options when you create the middleware. Any option you leave out falls back to an environment variable or a default.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Option</th><th>Default</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>apiKey</code></td><td><code>MONITORING_API_KEY</code></td><td>Sent as <code>x-api-key</code>. Without it, the middleware is disabled.</td></tr>
+              <tr><td><code>endpoint</code></td><td><code>MONITORING_ENDPOINT</code>, or <code>http://localhost:5000/api/hit</code></td><td>Where hits are sent</td></tr>
+              <tr><td><code>serviceName</code></td><td><code>SERVICE_NAME</code>, or <code>my-service</code></td><td>Name shown in the dashboard for this service</td></tr>
+              <tr><td><code>enableLogging</code></td><td><code>true</code> unless <code>NODE_ENV=production</code></td><td>Logs each send and each failure to the console</td></tr>
+              <tr><td><code>timeout</code></td><td><code>3000</code></td><td>Milliseconds to wait for ApiView before giving up</td></tr>
+              <tr><td><code>enabled</code></td><td><code>true</code> unless <code>MONITORING_ENABLED=false</code></td><td>Turns the middleware on or off</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="env">
+        <h2>Environment variables</h2>
+        <p>These values are read when the middleware is created. The <code>.env.sample</code> file in the demo lists them.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variable</th><th>Example</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td><code>MONITORING_API_KEY</code></td><td><code>apim_…</code></td><td>Required. Keep it out of source control.</td></tr>
+              <tr><td><code>MONITORING_ENDPOINT</code></td><td><code>http://localhost:5000/api/hit</code></td><td>Point this at your ApiView API</td></tr>
+              <tr><td><code>MONITORING_ENABLED</code></td><td><code>true</code></td><td>Set to <code>false</code> to turn off reporting without code changes</td></tr>
+              <tr><td><code>SERVICE_NAME</code></td><td><code>blog-api</code></td><td>Groups hits under one service</td></tr>
+              <tr><td><code>NODE_ENV</code></td><td><code>development</code></td><td>Controls the logging default</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="usage">
+        <h2>Usage example</h2>
+        <p>This is how the demo mounts the middleware. It sits before the routes, so it measures all of them.</p>
+        <pre><code>require('dotenv').config();
+const express = require('express');
+const monitoringMiddleware = require('./monitoring');
+
+const app = express();
+app.use(express.json());
+
+// Mount early so every route is measured
+app.use(monitoringMiddleware({
+  serviceName: 'blog-api',
+  enableLogging: true,
+}));
+
+app.get('/posts', (req, res) => {
+  res.json({ posts: [] });
+});
+
+app.listen(3002, () => console.log('Listening on 3002'));</code></pre>
+
+        <h3>Turning it off</h3>
+        <p>Set <code>MONITORING_ENABLED=false</code> in your environment. The middleware stays in place but does nothing.</p>
+      </section>
+
+      <section id="payload">
+        <h2>Payload sent</h2>
+        <p>Each response produces one <code>POST</code> with this JSON body:</p>
+        <pre><code>{
+  "serviceName": "blog-api",
+  "endpoint": "/posts?page=2",
+  "method": "GET",
+  "statusCode": 200,
+  "latencyMs": 42,
+  "ip": "::1",
+  "userAgent": "Mozilla/5.0 ..."
+}</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Field</th><th>Source</th></tr></thead>
+            <tbody>
+              <tr><td><code>serviceName</code></td><td>The <code>serviceName</code> option</td></tr>
+              <tr><td><code>endpoint</code></td><td><code>req.originalUrl</code>, which includes the query string</td></tr>
+              <tr><td><code>method</code></td><td><code>req.method</code></td></tr>
+              <tr><td><code>statusCode</code></td><td><code>res.statusCode</code> when the response ends</td></tr>
+              <tr><td><code>latencyMs</code></td><td>Time between middleware start and response end</td></tr>
+              <tr><td><code>ip</code></td><td><code>req.ip</code>, falling back to the socket address</td></tr>
+              <tr><td><code>userAgent</code></td><td>The <code>User-Agent</code> header</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>ApiView adds the <code>eventId</code> and <code>timestamp</code>, and attaches the client and key from the API key. Services never send these.</p>
+      </section>
+
+      <section id="privacy">
+        <h2>Privacy</h2>
+        <div class="callout danger">
+          <strong>The query string is sent</strong>
+          <p>The endpoint uses <code>req.originalUrl</code>, so <code>/login?token=abc</code> sends the token to ApiView. Strip sensitive query parameters before sending, or change the middleware to use <code>req.path</code>.</p>
+        </div>
+        <ul>
+          <li>The middleware doesn't send request or response bodies.</li>
+          <li>IP addresses and user agents are stored. Check that this matches your privacy policy.</li>
+          <li>Hits are kept in MongoDB for 30 days, then deleted automatically.</li>
+        </ul>
+      </section>
+
+      <section id="behavior">
+        <h2>Behavior notes</h2>
+        <ul>
+          <li><strong>Latency is end-to-end</strong> inside your app. It includes your handler's time, not network time to the client.</li>
+          <li><strong>Responses that never call <code>end</code></strong>, such as dropped connections, aren't reported.</li>
+          <li><strong>Blocked requests are still reported.</strong> Anything that ends a response, including a 401 from an earlier middleware, gets a hit if this middleware runs before it.</li>
+          <li><strong>Sending is fire-and-forget.</strong> Hits are not retried by the middleware. If ApiView is unreachable, that hit is lost.</li>
+        </ul>
+      </section>
+
+      <section id="troubleshooting">
+        <h2>Troubleshooting</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr><td>Console says <em>API key not configured</em></td><td><code>MONITORING_API_KEY</code> is empty or not loaded</td><td>Check <code>.env</code> and make sure <code>dotenv</code> loads before the middleware is created</td></tr>
+              <tr><td>Send fails with <code>401</code></td><td>The <code>x-api-key</code> header is missing</td><td>Confirm the key is passed and not blank</td></tr>
+              <tr><td>Send fails with <code>403</code></td><td>Key is invalid, the client is inactive, or the key lacks <code>canIngest</code></td><td>Create a new key or activate the client in the dashboard</td></tr>
+              <tr><td>Send fails with <code>400</code></td><td>A field is invalid, for example a status code outside 100–599</td><td>Check the log message. Mostly seen with custom middleware</td></tr>
+              <tr><td>Send fails with <code>429</code></td><td>Too many hits from this IP in the window</td><td>Raise <code>RATE_LIMIT_MAX_REQUESTS</code> on the server or send fewer hits</td></tr>
+              <tr><td>Send fails with <code>503</code></td><td>RabbitMQ unavailable</td><td>Check the RabbitMQ container and its health</td></tr>
+              <tr><td>Requests reach the API but the dashboard is empty</td><td>The consumer isn't running, or the data is not yet in the time range</td><td>Start the consumer and check the time range filter</td></tr>
+              <tr><td>No logs, no data, no errors</td><td><code>MONITORING_ENABLED=false</code> or no key</td><td>Set both and restart the service</td></tr>
+              <tr><td>A latency of 0 is missing from data</td><td>Server rejects <code>latencyMs: 0</code> (see Known issues)</td><td>Accept the known limit or fix the server validation</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <footer class="footer">
+    <span>ApiView Documentation · Middleware Guide</span>
+    <span><a href="index.html">Back to overview</a></span>
+  </footer>
+
+</div>
+
+</body>
+</html>

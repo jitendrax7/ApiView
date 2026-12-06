@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Guide · ApiView Docs</title>
+  <meta name="description" content="Guide to the ApiView dashboard pages, components, and data flow." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<input type="checkbox" id="theme-toggle" class="theme-toggle" aria-label="Toggle dark mode" />
+
+<div class="site">
+
+  <header class="topbar">
+    <a class="brand" href="index.html"><span class="brand-dot"></span>ApiView Docs</a>
+    <nav class="topnav" aria-label="Main">
+      <a href="index.html">Overview</a>
+      <a href="server.html">Server</a>
+      <a href="dashboard.html" class="current">Dashboard</a>
+      <a href="middleware.html">Middleware</a>
+    </nav>
+    <label for="theme-toggle" class="theme-btn" role="button" tabindex="0">
+      <span class="lbl-dark">🌙 Dark mode</span>
+      <span class="lbl-light">☀️ Light mode</span>
+    </label>
+  </header>
+
+  <div class="layout">
+
+    <aside class="sidebar">
+      <h5>Overview</h5>
+      <ul>
+        <li><a href="#about">About the dashboard</a></li>
+        <li><a href="#running">Running it</a></li>
+        <li><a href="#pages">Pages</a></li>
+      </ul>
+      <h5>Interface</h5>
+      <ul>
+        <li><a href="#layout">Layout and navigation</a></li>
+        <li><a href="#components">Components</a></li>
+        <li><a href="#charts">Charts</a></li>
+        <li><a href="#themes">Themes</a></li>
+      </ul>
+      <h5>Behavior</h5>
+      <ul>
+        <li><a href="#data">Data loading</a></li>
+        <li><a href="#auth">Sign in and access</a></li>
+        <li><a href="#feedback">Feedback and errors</a></li>
+      </ul>
+      <h5>Preview</h5>
+      <ul>
+        <li><a href="#preview">Sample preview</a></li>
+      </ul>
+    </aside>
+
+    <main class="content">
+
+      <section id="about">
+        <h1>Dashboard Guide</h1>
+        <p class="lead">The ApiView dashboard is a React application built with Vite. It signs in to the API, then shows traffic, latency, errors, and top endpoints for the clients you manage.</p>
+
+        <dl class="kv">
+          <dt>Framework</dt><dd>React with Vite</dd>
+          <dt>Source folder</dt><dd><code>dashboard/src/</code></dd>
+          <dt>API base URL</dt><dd><code>VITE_API_BASE_URL</code>, default <code>/api</code></dd>
+          <dt>Authentication</dt><dd>Cookie set by the server (<code>withCredentials</code>)</dd>
+        </dl>
+      </section>
+
+      <section id="running">
+        <h2>Running it</h2>
+        <ol class="steps">
+          <li>
+            <h3>Install dependencies</h3>
+            <pre><code>cd dashboard
+npm install</code></pre>
+          </li>
+          <li>
+            <h3>Point it at the API (optional)</h3>
+            <p>If the API isn't served under <code>/api</code> on the same origin, create <code>dashboard/.env</code>:</p>
+            <pre><code>VITE_API_BASE_URL=http://localhost:5000/api</code></pre>
+          </li>
+          <li>
+            <h3>Start the development server</h3>
+            <pre><code>npm run dev</code></pre>
+            <p>Open the URL that Vite prints, usually <code>http://localhost:5173</code>.</p>
+          </li>
+        </ol>
+
+        <div class="callout tip">
+          <strong>Cookies across origins</strong>
+          <p>The dashboard sends credentials with each request. If it runs on a different port or domain than the API, the API's CORS settings must allow that origin.</p>
+        </div>
+      </section>
+
+      <section id="pages">
+        <h2>Pages</h2>
+        <p>The dashboard has six pages. The sidebar links to each one.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Page</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Overview</strong> (<code>/</code>)</td><td>Home page for client users. Shows stat cards for totals, errors, and latency, plus the request trend and top endpoints. Super admins are redirected to Clients.</td></tr>
+              <tr><td><strong>Analytics</strong> (<code>/analytics</code>)</td><td>Deeper breakdowns of traffic, status distribution, and per-endpoint performance. Available to client admins and client viewers.</td></tr>
+              <tr><td><strong>Clients</strong> (<code>/clients</code>)</td><td>Onboard clients and review them. Used mainly by super admins.</td></tr>
+              <tr><td><strong>API Keys</strong> (<code>/api-keys</code>)</td><td>Create keys for a client and view key metadata. Monitored services use these keys.</td></tr>
+              <tr><td><strong>Users</strong></td><td>Manage the users in a client and see their roles.</td></tr>
+              <tr><td><strong>Settings</strong> (<code>/settings</code>)</td><td>Personal preferences, including the theme selector.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Roles and what they see</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Role</th><th>Summary</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Super Admin</strong></td><td>Platform-wide. Onboards clients, creates client admins and users, and manages platform access.</td></tr>
+              <tr><td><strong>Client Admin</strong></td><td>Organization administrator. Creates API keys, manages client users, and inspects organization analytics.</td></tr>
+              <tr><td><strong>Client Viewer</strong></td><td>Read-only. Views endpoints, traffic analytics, and API key metadata.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="layout">
+        <h2>Layout and navigation</h2>
+        <p>Pages render inside a shared layout (<code>DashboardLayout</code>) that includes a sidebar with the page links and a main content area. The page header holds the page title and, where available, the client selector.</p>
+        <ul>
+          <li><strong>Sidebar</strong>: page navigation.</li>
+          <li><strong>Header</strong>: current page title and client selector where available.</li>
+          <li><strong>Content</strong>: the page, wrapped in an error boundary so a rendering error doesn't blank the whole app.</li>
+        </ul>
+      </section>
+
+      <section id="components">
+        <h2>Components</h2>
+        <p>Reusable components live in <code>src/components</code>. The main ones are described below.</p>
+
+        <h3>Data display</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Component</th><th>What it shows</th></tr></thead>
+            <tbody>
+              <tr><td><code>StatsGrid</code></td><td>Row of stat cards: total requests, error rate, average latency, and related totals.</td></tr>
+              <tr><td><code>TopEndpoints</code></td><td>Ranked table of endpoints by hits, with method, service, latency, and error rate.</td></tr>
+              <tr><td><code>charts/*</code></td><td>Chart components listed in the next section.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Interaction</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Component</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>ClientScopeSelector</code></td><td>Choose which client's data is shown.</td></tr>
+              <tr><td><code>Modal</code>, <code>ConfirmDialog</code></td><td>Forms and confirmations, such as deleting a key.</td></tr>
+              <tr><td><code>AccountVerificationModal</code></td><td>Enter the OTP sent by email to verify an account.</td></tr>
+              <tr><td><code>Button</code>, <code>Input</code>, <code>Card</code>, <code>Badge</code>, <code>RoleBadge</code></td><td>Base UI building blocks.</td></tr>
+              <tr><td><code>PageStatus</code></td><td>Loading, empty, and error states for a page.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="charts">
+        <h2>Charts</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Chart</th><th>Shows</th></tr></thead>
+            <tbody>
+              <tr><td><code>ApiHitsChart</code></td><td>Requests over time, one point per time bucket.</td></tr>
+              <tr><td><code>LatencyChart</code></td><td>Average latency over time.</td></tr>
+              <tr><td><code>StatusDistributionChart</code></td><td>Share of 2xx, 3xx, 4xx, and 5xx responses.</td></tr>
+              <tr><td><code>EndpointPerformanceChart</code></td><td>Latency and volume for each endpoint, for comparison.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Chart colors come from the active theme through <code>useChartTheme</code>, so charts update when you switch between light and dark mode.</p>
+
+        <figure>
+          <img src="images/dashboard-preview.png" alt="Dashboard overview with stat cards and charts" />
+          <figcaption>Dashboard overview. Replace this image with a screenshot of your own deployment.</figcaption>
+        </figure>
+      </section>
+
+      <section id="themes">
+        <h2>Themes</h2>
+        <p>The dashboard supports light and dark themes. <code>ThemeContext</code> stores the choice, and <code>ThemeSelector</code>, found on the Settings page, lets the user change it.</p>
+        <div class="callout">
+          <strong>Documentation theme</strong>
+          <p>This documentation site has its own toggle in the top bar, which works without JavaScript. It is separate from the dashboard's theme.</p>
+        </div>
+      </section>
+
+      <section id="data">
+        <h2>Data loading</h2>
+        <p>All API calls go through a shared Axios instance in <code>src/api/api.js</code>. It:</p>
+        <ul>
+          <li>Uses the base URL from <code>VITE_API_BASE_URL</code>.</li>
+          <li>Sends cookies with every request.</li>
+          <li>Dispatches an <code>auth:unauthorized</code> event when a non-auth request returns <code>401</code>, so the app can return to the login screen.</li>
+        </ul>
+        <p>Pages fetch through <code>useDashboardQuery</code>, which manages loading, error, and refresh state for each query.</p>
+
+        <h3>Endpoints the dashboard uses</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Method</th><th>Path</th><th>Used for</th></tr></thead>
+            <tbody>
+              <tr><td><span class="badge m-GET">GET</span></td><td><code>/api/auth/profile</code></td><td>Current user on load</td></tr>
+              <tr><td><span class="badge m-POST">POST</span></td><td><code>/api/auth/login</code></td><td>Sign in</td></tr>
+              <tr><td><span class="badge m-GET">GET</span></td><td><code>/api/auth/logout</code></td><td>Sign out</td></tr>
+              <tr><td><span class="badge m-GET">GET</span></td><td><code>/api/analytics/stats</code></td><td>Stat cards</td></tr>
+              <tr><td><span class="badge m-GET">GET</span></td><td><code>/api/analytics/dashboard</code></td><td>Charts and top endpoints</td></tr>
+              <tr><td><span class="badge m-POST">POST</span></td><td><code>/api/admin/clients/onboard</code></td><td>Create a client</td></tr>
+              <tr><td><span class="badge m-GET">GET</span></td><td><code>/api/admin/clients/:clientId/api/keys</code></td><td>List keys</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="auth">
+        <h2>Sign in and access</h2>
+        <ol>
+          <li>On first run, create the super admin through the onboarding call described in the <a href="server.html#clients">server reference</a>.</li>
+          <li>Sign in. The server sets an <code>authToken</code> cookie.</li>
+          <li>If the account isn't verified, the verification modal asks for the emailed OTP.</li>
+          <li>Without a session, the app shows the login page. Some routes are wrapped in <code>ProtectedRoute</code>, which limits them to specific roles.</li>
+          <li><code>AuthContext</code> keeps the current user and role for the whole app. Role badges and page access use this value.</li>
+        </ol>
+      </section>
+
+      <section id="feedback">
+        <h2>Feedback and errors</h2>
+        <ul>
+          <li><strong>Toasts</strong> (<code>ToastContext</code>) confirm successful actions and report failures briefly.</li>
+          <li><strong>Page status</strong> shows a loading indicator while data loads, an empty state when there's no data, and an error message with a retry option when a request fails.</li>
+          <li><strong>Error boundary</strong> catches rendering errors so that one broken component doesn't crash the app.</li>
+          <li><strong>Error reporter</strong> (<code>lib/errorReporter.js</code>) collects unexpected errors for debugging.</li>
+        </ul>
+
+        <div class="callout warn">
+          <strong>Empty charts usually mean no data yet</strong>
+          <p>Hits take a moment to reach storage. If the charts are empty after sending traffic, check that the consumer container is running and that the API key has <code>canIngest</code>.</p>
+        </div>
+      </section>
+
+      <section id="preview">
+        <h2>Sample preview</h2>
+        <p>The repository includes <code>apiview-dashboard.html</code>, a standalone page with sample data. It shows the layout and visual style without a running server. It doesn't call the API, and the numbers in it are examples.</p>
+        <p>Open it directly in a browser, or see the layout in the image above.</p>
+      </section>
+
+    </main>
+  </div>
+
+  <footer class="footer">
+    <span>ApiView Documentation · Dashboard Guide</span>
+    <span><a href="index.html">Back to overview</a></span>
+  </footer>
+
+</div>
+
+</body>
+</html>
