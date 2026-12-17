@@ -238,7 +238,3 @@ If you find a security issue, please open a private security advisory on GitHub 
 ## Contributing
 
 Contributions are welcome. Open an issue to discuss larger changes, then send a pull request with a clear description of what changed and why.
-
-## License
-
-The server package is marked ISC in `server/package.json`. Add a `LICENSE` file at the repository root to make the terms explicit for the whole project.
